@@ -1,0 +1,36 @@
+# Python bytecode
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+
+# Virtual environments
+.env/
+.venv/
+venv/
+env/
+machine_translation/.venv/
+
+# Node dependencies
+translation-frontend/node_modules/
+
+# Build outputs
+/dist/
+/build/
+*.log
+
+# Temporary audio/video captures
+machine_translation/temp.wav
+machine_translation/temp_fixed.wav
+machine_translation/temp.webm
+machine_translation/temp_*.wav
+machine_translation/temp_*.webm
+*.wav
+*.webm
+
+# IDE / OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

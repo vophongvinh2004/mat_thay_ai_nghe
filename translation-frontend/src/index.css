@@ -1,0 +1,35 @@
+@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;600;700&family=Inter:wght@300;400;500;600&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-sand text-ink antialiased font-sans;
+}
+
+@layer utilities {
+  .scroll-elegant::-webkit-scrollbar {
+    width: 6px;
+  }
+  .scroll-elegant::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .scroll-elegant::-webkit-scrollbar-thumb {
+    border-radius: 9999px;
+    background: rgba(44, 44, 44, 0.16);
+  }
+  .scroll-elegant:hover::-webkit-scrollbar-thumb {
+    background: rgba(44, 44, 44, 0.28);
+  }
+}

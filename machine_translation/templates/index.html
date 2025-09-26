@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>STT + Hand Sign</title>
+  <style>
+    #webcam-container { position: relative; width: 400px; height: 400px; }
+    #webcam-canvas { position: absolute; top: 0; left: 0; }
+  </style>
+</head>
+<body>
+<h2>🎙️ Speech to Text (Tiếng Việt)</h2>
+<button id="record">Start Recording</button>
+<button id="stop" disabled>Stop Recording</button>
+<p><b>Result (STT):</b> <span id="result"></span></p>
+
+<hr>
+<h2>🖐️ Hand Sign Recognition (Teachable Machine)</h2>
+<div id="webcam-container">
+  <canvas id="webcam-canvas"></canvas>
+</div>
+<p><b>Result (Sign):</b> <span id="sign-result"></span></p>
+<button onclick="startDetection()">Start Hand Sign Detection</button>
+<button onclick="endDetection()">End Hand Sign Detection</button>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/pose@0.8/dist/teachablemachine-pose.min.js"></script>
+
+<script>
+const recordBtn = document.getElementById("record");
+const stopBtn = document.getElementById("stop");
+const result = document.getElementById("result");
+let mediaRecorder, audioChunks = [];
+
+recordBtn.onclick = async () => {
+  let stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  mediaRecorder = new MediaRecorder(stream);
+  audioChunks = [];
+  mediaRecorder.ondataavailable = e => { if(e.data.size>0) audioChunks.push(e.data); };
+  mediaRecorder.onstop = async () => {
+    let blob = new Blob(audioChunks, { type:'audio/wav' });
+    let formData = new FormData();
+    formData.append("audio", blob, "record.wav");
+    let res = await fetch("/upload",{method:"POST",body:formData});
+    let data = await res.json();
+    result.innerText = data.text;
+  };
+  mediaRecorder.start();
+  recordBtn.disabled = true; stopBtn.disabled = false;
+};
+stopBtn.onclick = () => { mediaRecorder.stop(); recordBtn.disabled=false; stopBtn.disabled=true; };
+
+const URL = "/static/tm_model/"; 
+let model, webcam, ctx, maxPredictions;
+let isCapturing = true;   
+let lastPrediction = null;
+
+async function startDetection() {
+    if (!model) {
+        const modelURL = URL + "model.json";
+        const metadataURL = URL + "metadata.json";
+        model = await tmPose.load(modelURL, metadataURL);
+        maxPredictions = model.getTotalClasses();
+
+        const size = 400;
+        const flip = true;
+        webcam = new tmPose.Webcam(size, size, flip);
+        await webcam.setup();
+        await webcam.play();
+        window.requestAnimationFrame(loop);
+
+        const canvas = document.getElementById("webcam-canvas");
+        canvas.width = size; canvas.height = size;
+        ctx = canvas.getContext("2d");
+    }
+    isCapturing = true;
+}
+
+function endDetection() {
+    isCapturing = false; 
+}
+
+async function loop() {
+    webcam.update();
+    await predict();
+    window.requestAnimationFrame(loop);
+}
+
+async function predict() {
+    const { pose, posenetOutput } = await model.estimatePose(webcam.canvas);
+    const prediction = await model.predict(posenetOutput);
+
+    let maxPred = prediction[0];
+    for (let i = 1; i < prediction.length; i++) {
+        if (prediction[i].probability > maxPred.probability) maxPred = prediction[i];
+    }
+
+    const threshold = 0.5; 
+    if (maxPred.probability >= threshold) {
+        lastPrediction = `${maxPred.className} (${(maxPred.probability*100).toFixed(1)}%)`;
+    } else {
+        lastPrediction = null;
+    }
+
+    if (isCapturing && lastPrediction) {
+        document.getElementById("sign-result").innerText = lastPrediction;
+    }
+
+    drawPose(pose);
+}
+
+function drawPose(pose) {
+    ctx.drawImage(webcam.canvas, 0, 0);
+    if (pose) {
+        const minPartConfidence = 0.5;
+        tmPose.drawKeypoints(pose.keypoints, minPartConfidence, ctx);
+        tmPose.drawSkeleton(pose.keypoints, minPartConfidence, ctx);
+    }
+}
+</script>
+</body>
+</html>
